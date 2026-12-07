@@ -124,7 +124,7 @@ final class PlaybackEngine: ObservableObject {
 
     func previousTrack() {
         if currentTime > 3.0 {
-            seek(0)
+            seek(to: 0)
             return
         }
         guard !queue.isEmpty else { return }
@@ -262,7 +262,7 @@ final class PlaybackEngine: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if self.settings.repeatMode == .one {
-                    self.seek(0)
+                    self.seek(to: 0)
                     self.player?.play()
                     self.isPlaying = true
                 } else {
