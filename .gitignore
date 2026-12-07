@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+.DS_Store
+LuminaLyrics-iOS/build/
+LuminaLyrics-iOS/dist/
+LuminaLyrics-iOS/*.xcodeproj/
+LuminaLyrics-iOS/DerivedData/
