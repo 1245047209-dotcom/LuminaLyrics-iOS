@@ -16,17 +16,23 @@ struct ContentView: View {
                     }
                     .tag(0)
 
+                OnlineMusicView(onOpenPlayer: { showImmersive = true }, onOpenSettings: { selectedTab = 3 })
+                    .tabItem {
+                        Label("在线", systemImage: "globe.asia.australia.fill")
+                    }
+                    .tag(1)
+
                 LibraryView(onOpenPlayer: { showImmersive = true })
                     .tabItem {
                         Label("曲库", systemImage: "music.note.list")
                     }
-                    .tag(1)
+                    .tag(2)
 
                 SettingsView()
                     .tabItem {
                         Label("设置", systemImage: "gearshape.fill")
                     }
-                    .tag(2)
+                    .tag(3)
             }
             .tint(Color(red: 0.03, green: 0.89, blue: 0.48))
 
@@ -78,9 +84,9 @@ private struct MiniDockBar: View {
                             .foregroundColor(.white)
                             .lineLimit(1)
 
-                        Text(liveLyricPreview)
+                        Text(playback.isResolvingStream ? "正在解析在线音源..." : (playback.errorMessage ?? liveLyricPreview))
                             .font(.caption)
-                            .foregroundColor(playback.currentPalette.accent.swiftUIColor)
+                            .foregroundColor(playback.errorMessage != nil ? .orange : playback.currentPalette.accent.swiftUIColor)
                             .lineLimit(1)
                     }
 
@@ -90,12 +96,19 @@ private struct MiniDockBar: View {
                         Button {
                             playback.togglePlayPause()
                         } label: {
-                            Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.black)
-                                .frame(width: 34, height: 34)
-                                .background(Color(red: 0.03, green: 0.89, blue: 0.48))
-                                .clipShape(Circle())
+                            Group {
+                                if playback.isResolvingStream {
+                                    ProgressView()
+                                        .tint(.black)
+                                } else {
+                                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundColor(.black)
+                                }
+                            }
+                            .frame(width: 34, height: 34)
+                            .background(Color(red: 0.03, green: 0.89, blue: 0.48))
+                            .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
 

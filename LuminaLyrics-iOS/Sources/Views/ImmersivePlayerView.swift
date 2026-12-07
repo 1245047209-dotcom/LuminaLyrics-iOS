@@ -29,6 +29,24 @@ struct ImmersivePlayerView: View {
                 topBar
                 trackHeaderCard
 
+                if playback.isResolvingStream {
+                    HStack(spacing: 8) {
+                        ProgressView().scaleEffect(0.85)
+                        Text("正在解析在线音源...")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                } else if let err = playback.errorMessage {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                        .padding(.horizontal, 16)
+                }
+
                 Group {
                     switch tab {
                     case .lyrics:

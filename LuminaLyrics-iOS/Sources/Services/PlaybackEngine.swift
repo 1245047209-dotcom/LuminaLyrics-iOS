@@ -14,6 +14,7 @@ final class PlaybackEngine: ObservableObject {
     @Published var currentLyrics: LyricDocument = .empty
     @Published var currentPalette: AppPalette = .defaultPalette
     @Published var currentArtwork: UIImage?
+    @Published var isResolvingStream = false
     @Published var errorMessage: String?
 
     private weak var library: LibraryStore?
@@ -22,6 +23,7 @@ final class PlaybackEngine: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var interruptionObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
+    private var resolveTask: Task<Void, Never>?
     private var lastSavedTickTime: Date = .distantPast
     private var pendingResumeSeconds: Double?
 
@@ -62,6 +64,11 @@ final class PlaybackEngine: ObservableObject {
             if let first = queue.first ?? library?.allTracks.first {
                 playTrack(first, inQueue: library?.allTracks)
             }
+            return
+        }
+
+        if player == nil, let track = currentTrack, track.source == .chksz {
+            loadTrack(track, autoPlay: true, resumeAt: pendingResumeSeconds)
             return
         }
 
@@ -178,6 +185,16 @@ final class PlaybackEngine: ObservableObject {
 
     func reloadLyricsForCurrentTrack() {
         guard let track = currentTrack, let library else { return }
+        if track.source == .chksz && ChkszPlatform.parse(track.chkszPlatform) == .netEase,
+           let songId = track.chkszSongId {
+            Task {
+                if let doc = await ChkszService.shared.fetchNetEaseLyrics(settings: settings, songId: songId),
+                   self.currentTrack?.id == track.id {
+                    self.currentLyrics = doc
+                }
+            }
+            return
+        }
         Task {
             let doc = await library.loadLyricDocument(for: track, settings: settings)
             if self.currentTrack?.id == track.id {
@@ -201,7 +218,76 @@ final class PlaybackEngine: ObservableObject {
     }
 
     private func loadTrack(_ track: Track, autoPlay: Bool, resumeAt: Double?) {
+        resolveTask?.cancel()
+        resolveTask = nil
         cleanupPlayer()
+        isResolvingStream = false
+
+        if track.source == .chksz {
+            library?.rememberOnlineTrack(track)
+            errorMessage = nil
+            currentTrack = track
+            duration = track.duration
+            currentTime = resumeAt ?? 0
+            pendingResumeSeconds = autoPlay ? nil : resumeAt
+            currentLyrics = .empty
+            isPlaying = false
+
+            recordRecent(track.id)
+            settings.lastTrackId = track.id
+            if autoPlay { settings.lastPositionSeconds = 0 }
+            settings.save()
+
+            loadArtworkAndPalette(for: track)
+            updateNowPlayingInfo()
+
+            guard autoPlay else { return }
+
+            isResolvingStream = true
+            resolveTask = Task { [weak self] in
+                guard let self else { return }
+                let (resolved, err, _) = await ChkszService.shared.resolveTrack(settings: self.settings, track: track)
+                guard !Task.isCancelled, self.currentTrack?.id == track.id else { return }
+
+                self.isResolvingStream = false
+                guard let resolved, let streamURL = URL(string: resolved.audioUrl) else {
+                    self.errorMessage = err ?? "无法获取在线播放地址"
+                    return
+                }
+
+                var updated = track
+                updated.title = resolved.title
+                updated.artist = resolved.artist
+                updated.album = resolved.album
+                if let cov = resolved.coverUrl, !cov.isEmpty {
+                    updated.remoteCoverUrl = cov
+                }
+                if resolved.duration > 0 {
+                    updated.duration = resolved.duration
+                    self.duration = resolved.duration
+                }
+                self.currentTrack = updated
+                self.library?.rememberOnlineTrack(updated)
+
+                if updated.remoteCoverUrl != track.remoteCoverUrl {
+                    self.loadArtworkAndPalette(for: updated)
+                }
+
+                self.startAVPlayer(with: streamURL, track: updated, autoPlay: true, resumeAt: resumeAt)
+
+                if ChkszPlatform.parse(updated.chkszPlatform) == .netEase,
+                   let songId = updated.chkszSongId, !songId.isEmpty {
+                    if let netEaseLyrics = await ChkszService.shared.fetchNetEaseLyrics(settings: self.settings, songId: songId),
+                       self.currentTrack?.id == updated.id {
+                        self.currentLyrics = netEaseLyrics
+                    }
+                } else if let rawLrc = resolved.rawLrc, !rawLrc.isEmpty,
+                          self.currentTrack?.id == updated.id {
+                    self.currentLyrics = LyricParser.parseAuto(rawLrc)
+                }
+            }
+            return
+        }
 
         let url: URL?
         if track.source == .local {
@@ -229,6 +315,13 @@ final class PlaybackEngine: ObservableObject {
         }
         settings.save()
 
+        startAVPlayer(with: streamURL, track: track, autoPlay: autoPlay, resumeAt: resumeAt)
+        loadArtworkAndPalette(for: track)
+        loadLyricsAsync(for: track)
+        updateNowPlayingInfo()
+    }
+
+    private func startAVPlayer(with streamURL: URL, track: Track, autoPlay: Bool, resumeAt: Double?) {
         let item = AVPlayerItem(url: streamURL)
         let newPlayer = AVPlayer(playerItem: item)
         self.player = newPlayer
@@ -282,9 +375,6 @@ final class PlaybackEngine: ObservableObject {
         } else {
             isPlaying = false
         }
-
-        loadArtworkAndPalette(for: track)
-        loadLyricsAsync(for: track)
         updateNowPlayingInfo()
     }
 
@@ -324,9 +414,16 @@ final class PlaybackEngine: ObservableObject {
             return
         }
 
-        if track.source == .subsonic,
-           let coverId = track.coverArtId,
-           let artURL = SubsonicService.shared.coverArtURL(coverId: coverId, settings: settings, size: 512) {
+        let remoteURL: URL?
+        if track.source == .subsonic, let coverId = track.coverArtId {
+            remoteURL = SubsonicService.shared.coverArtURL(coverId: coverId, settings: settings, size: 512)
+        } else if let raw = track.remoteCoverUrl, let u = URL(string: raw) {
+            remoteURL = u
+        } else {
+            remoteURL = nil
+        }
+
+        if let artURL = remoteURL {
             Task {
                 if let (data, _) = try? await URLSession.shared.data(from: artURL),
                    let img = UIImage(data: data),

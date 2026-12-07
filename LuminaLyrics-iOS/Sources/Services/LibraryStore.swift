@@ -6,6 +6,7 @@ import UIKit
 final class LibraryStore: ObservableObject {
     @Published var localTracks: [Track] = []
     @Published var subsonicTracks: [Track] = []
+    @Published var onlineCachedTracks: [Track] = []
     @Published var isScanning = false
     @Published var statusMessage: String?
 
@@ -22,14 +23,23 @@ final class LibraryStore: ObservableObject {
     var lyricsFolderURL: URL { documentsURL.appendingPathComponent("Lyrics", isDirectory: true) }
     var coversFolderURL: URL { documentsURL.appendingPathComponent("Covers", isDirectory: true) }
     private var libraryIndexURL: URL { documentsURL.appendingPathComponent("library.json") }
+    private var onlineMetaURL: URL { documentsURL.appendingPathComponent("online_meta.json") }
 
     var allTracks: [Track] {
-        localTracks + subsonicTracks
+        var seen = Set<String>()
+        var combined: [Track] = []
+        for t in (localTracks + subsonicTracks + onlineCachedTracks) {
+            if seen.insert(t.id).inserted {
+                combined.append(t)
+            }
+        }
+        return combined
     }
 
     init() {
         ensureDirectories()
         loadIndex()
+        loadOnlineMetaIndex()
     }
 
     func ensureDirectories() {
@@ -59,6 +69,26 @@ final class LibraryStore: ObservableObject {
     func saveIndex() {
         if let data = try? JSONEncoder().encode(localTracks) {
             try? data.write(to: libraryIndexURL, options: .atomic)
+        }
+    }
+
+    private func loadOnlineMetaIndex() {
+        guard let data = try? Data(contentsOf: onlineMetaURL),
+              let saved = try? JSONDecoder().decode([Track].self, from: data) else {
+            return
+        }
+        onlineCachedTracks = saved
+    }
+
+    func rememberOnlineTrack(_ track: Track) {
+        guard track.source == .chksz else { return }
+        onlineCachedTracks.removeAll { $0.id == track.id }
+        onlineCachedTracks.insert(track, at: 0)
+        if onlineCachedTracks.count > 80 {
+            onlineCachedTracks = Array(onlineCachedTracks.prefix(80))
+        }
+        if let data = try? JSONEncoder().encode(onlineCachedTracks) {
+            try? data.write(to: onlineMetaURL, options: .atomic)
         }
     }
 

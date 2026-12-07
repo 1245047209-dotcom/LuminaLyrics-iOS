@@ -63,7 +63,7 @@ struct HomeView: View {
                             HStack {
                                 sectionTitle("曲库速览")
                                 Spacer()
-                                Button("查看全部") { onSwitchTab(1) }
+                                Button("查看全部") { onSwitchTab(2) }
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(Color(red: 0.03, green: 0.89, blue: 0.48))
                             }
@@ -185,7 +185,7 @@ struct HomeView: View {
                     Text("我喜欢的音乐")
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.white)
-                    Text("\(favoriteTracks.count) 首收藏")
+                    Text(favoriteTracks.isEmpty ? "去在线搜歌" : "\(favoriteTracks.count) 首收藏")
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.6))
                 }

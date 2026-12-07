@@ -8,6 +8,9 @@ struct SettingsView: View {
     @State private var isTesting = false
     @State private var isSyncing = false
 
+    @State private var chkszMessage: String?
+    @State private var isTestingChksz = false
+
     var body: some View {
         NavigationStack {
             Form {
@@ -88,6 +91,51 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("ChKSz 在线搜歌与歌单（纯流式不落盘）") {
+                    Toggle("启用在线听歌", isOn: $playback.settings.chkszEnabled)
+                        .onChange(of: playback.settings.chkszEnabled) { _ in playback.saveSettings() }
+
+                    TextField("API 地址", text: $playback.settings.chkszBaseUrl)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .onChange(of: playback.settings.chkszBaseUrl) { _ in playback.saveSettings() }
+
+                    SecureField("个人 API Key (chksz_...)", text: $playback.settings.chkszApiKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: playback.settings.chkszApiKey) { _ in playback.saveSettings() }
+
+                    Picker("网易云音质", selection: $playback.settings.chkszNetEaseLevel) {
+                        ForEach(ChkszService.validNetEaseLevels, id: \.self) { lv in
+                            Text(lv).tag(lv)
+                        }
+                    }
+                    .onChange(of: playback.settings.chkszNetEaseLevel) { _ in playback.saveSettings() }
+
+                    Picker("QQ / 酷狗音质", selection: $playback.settings.chkszQqKugouSize) {
+                        ForEach(ChkszService.validQqKugouSizes, id: \.self) { sz in
+                            Text(sz).tag(sz)
+                        }
+                    }
+                    .onChange(of: playback.settings.chkszQqKugouSize) { _ in playback.saveSettings() }
+
+                    Button {
+                        testChksz()
+                    } label: {
+                        HStack {
+                            if isTestingChksz { ProgressView().scaleEffect(0.8) }
+                            Text("测试 ChKSz 连接")
+                        }
+                    }
+
+                    if let cMsg = chkszMessage {
+                        Text(cMsg)
+                            .font(.caption)
+                            .foregroundColor(cMsg.contains("成功") ? .green : .orange)
+                    }
+                }
+
                 Section("本地文件管理") {
                     Button {
                         Task { await library.scanDocumentsDirectory() }
@@ -141,6 +189,18 @@ struct SettingsView: View {
             } catch {
                 connectionMessage = "同步失败：\(error.localizedDescription)"
             }
+        }
+    }
+
+    private func testChksz() {
+        isTestingChksz = true
+        Task {
+            defer { isTestingChksz = false }
+            let (_, msg, _) = await ChkszService.shared.testConnection(
+                baseUrl: playback.settings.chkszBaseUrl,
+                apiKey: playback.settings.chkszApiKey
+            )
+            chkszMessage = msg
         }
     }
 }

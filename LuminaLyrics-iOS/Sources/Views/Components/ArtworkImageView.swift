@@ -31,6 +31,15 @@ struct ArtworkImageView: View {
                             placeholderIcon
                         }
                     }
+                } else if let remote = track.remoteCoverUrl, let artURL = URL(string: remote) {
+                    AsyncImage(url: artURL) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFill()
+                        default:
+                            placeholderIcon
+                        }
+                    }
                 } else {
                     placeholderIcon
                 }

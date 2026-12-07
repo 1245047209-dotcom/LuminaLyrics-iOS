@@ -57,13 +57,13 @@ jobs:
           mkdir -p LuminaLyrics-iOS/dist/Payload
           cp -R "$APP_PATH" LuminaLyrics-iOS/dist/Payload/
           cd LuminaLyrics-iOS/dist
-          zip -qry LuminaLyrics-1.0.0-iOS-unsigned.ipa Payload
+          zip -qry LuminaLyrics-1.1.0-iOS-unsigned.ipa Payload
           rm -rf Payload
-          ls -lh LuminaLyrics-1.0.0-iOS-unsigned.ipa
+          ls -lh LuminaLyrics-1.1.0-iOS-unsigned.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: LuminaLyrics-iOS-IPA
-          path: LuminaLyrics-iOS/dist/LuminaLyrics-1.0.0-iOS-unsigned.ipa
+          path: LuminaLyrics-iOS/dist/LuminaLyrics-1.1.0-iOS-unsigned.ipa
           retention-days: 30

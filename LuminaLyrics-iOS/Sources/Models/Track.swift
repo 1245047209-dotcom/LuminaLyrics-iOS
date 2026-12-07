@@ -3,17 +3,31 @@ import Foundation
 enum TrackSource: String, Codable, Hashable {
     case local
     case subsonic
+    case chksz
+}
+
+struct SavedOnlinePlaylist: Identifiable, Codable, Hashable {
+    let id: String
+    var name: String
+    var creator: String
+    var coverUrl: String?
+    var trackCount: Int
 }
 
 struct Track: Identifiable, Codable, Hashable {
     let id: String
     var source: TrackSource
-    /// Relative path under Documents/ (so tracks survive i4Tools 7-day re-signing sandbox UUID changes)
+    /// Relative path under Documents/ (so local tracks survive i4Tools 7-day re-signing sandbox UUID changes)
     var audioRelativePath: String?
     var lyricRelativePath: String?
     var coverRelativePath: String?
     var subsonicId: String?
     var coverArtId: String?
+    var chkszPlatform: String?
+    var chkszSongId: String?
+    var chkszSearchKeyword: String?
+    var chkszSearchIndex: Int?
+    var remoteCoverUrl: String?
     var title: String
     var artist: String
     var album: String
@@ -29,6 +43,11 @@ struct Track: Identifiable, Codable, Hashable {
         coverRelativePath: String? = nil,
         subsonicId: String? = nil,
         coverArtId: String? = nil,
+        chkszPlatform: String? = nil,
+        chkszSongId: String? = nil,
+        chkszSearchKeyword: String? = nil,
+        chkszSearchIndex: Int? = nil,
+        remoteCoverUrl: String? = nil,
         title: String,
         artist: String = "未知歌手",
         album: String = "未知专辑",
@@ -43,6 +62,11 @@ struct Track: Identifiable, Codable, Hashable {
         self.coverRelativePath = coverRelativePath
         self.subsonicId = subsonicId
         self.coverArtId = coverArtId
+        self.chkszPlatform = chkszPlatform
+        self.chkszSongId = chkszSongId
+        self.chkszSearchKeyword = chkszSearchKeyword
+        self.chkszSearchIndex = chkszSearchIndex
+        self.remoteCoverUrl = remoteCoverUrl
         self.title = title
         self.artist = artist
         self.album = album
